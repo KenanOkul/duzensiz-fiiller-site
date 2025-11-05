@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Düzensiz Fiiller - 1. / 2. Hâl Quiz</title>
+  <style>
+    :root{--bg:#f6f8fb;--card:#fff;--accent:#1f76d2;--ok:#2d9b4b;--bad:#e03b3b}
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:linear-gradient(180deg,#e9f0fb 0%,var(--bg) 100%);
+      color:#222;
+      padding:32px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+    }
+    .card{
+      width:100%;
+      max-width:780px;
+      background:var(--card);
+      border-radius:14px;
+      box-shadow:0 8px 30px rgba(20,30,60,0.08);
+      padding:28px;
+    }
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 20px;color:#444}
+    .meta{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+    .badge{
+      background:#f1f6ff;color:var(--accent);padding:6px 10px;border-radius:999px;font-weight:600;font-size:13px;
+      box-shadow:inset 0 -1px 0 rgba(31,118,210,0.08)
+    }
+    .score{margin-left:auto;color:#555;font-size:14px}
+    .question{
+      display:grid;
+      grid-template-columns:1fr 160px;
+      gap:18px;
+      align-items:center;
+      margin-bottom:16px;
+    }
+    .word{
+      padding:22px;border-radius:10px;background:#fbfdff;border:1px solid #eef5ff;font-size:28px;font-weight:700;
+      text-transform:lowercase;
+      letter-spacing:0.6px;
+    }
+    .ask{
+      font-size:14px;color:#333;margin-bottom:8px
+    }
+    input[type="text"]{
+      width:100%;
+      padding:12px 14px;border-radius:10px;border:1px solid #d8e7ff;font-size:16px;
+      outline:none;background:transparent;
+    }
+    .controls{display:flex;gap:10px;margin-top:12px}
+    button{
+      padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;
+      box-shadow:0 6px 18px rgba(31,118,210,0.12);
+    }
+    button.secondary{background:#fff;color:var(--accent);border:1px solid #cfe2ff;box-shadow:none}
+    .result{
+      margin-top:14px;padding:12px;border-radius:10px;font-weight:600;
+    }
+    .result.ok{background:rgba(45,155,75,0.08);color:var(--ok);border:1px solid rgba(45,155,75,0.12)}
+    .result.bad{background:rgba(224,59,59,0.06);color:var(--bad);border:1px solid rgba(224,59,59,0.08)}
+    .info{margin-top:10px;color:#444;font-size:14px}
+    footer{margin-top:20px;color:#666;font-size:13px}
+    @media (max-width:600px){
+      .question{grid-template-columns:1fr}
+      .meta{flex-direction:column;align-items:start;gap:6px}
+      .score{margin-left:0}
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-live="polite">
+    <h1>Düzensiz Fiiller - 1. / 2. Hâl Sınavı</h1>
+    <p class="lead">Aşağıya rastgele bir düzensiz fiil gelecek. Sorulan hâli girin; cevap verince doğru cevap ve Türkçesi gösterilecek.</p>
+
+    <div class="meta">
+      <div class="badge" id="modeBadge">Mod: Rastgele</div>
+      <div class="score">Doğru: <span id="correctCount">0</span> • Yanlış: <span id="wrongCount">0</span></div>
+    </div>
+
+    <form id="quizForm" onsubmit="return false;">
+      <div class="question">
+        <div>
+          <div class="ask" id="promptText">...</div>
+          <div class="word" id="displayWord">loading...</div>
+        </div>
+
+        <div>
+          <label for="answerInput" class="ask">Cevabınız:</label>
+          <input id="answerInput" type="text" autocomplete="off" placeholder="yazınız..." />
+          <div class="controls">
+            <button id="checkBtn" type="button">Kontrol et</button>
+            <button id="nextBtn" class="secondary" type="button">Sonraki</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <div id="feedback" aria-live="polite"></div>
+
+    <div class="info" id="extraInfo"></div>
+
+    <footer>İngilizce düzensiz fiiller listesi - örnek uygulama.</footer>
+  </main>
+
+  <script>
+    // Düzensiz fiiller listesi: v1 (base), v2 (past simple), v3 (past participle), tr (Türkçe)
+    const verbs = [
+      {v1:'be', v2:'was/were', v3:'been', tr:'olmak'},
+      {v1:'become', v2:'became', v3:'become', tr:'olmak, -e dönüşmek'},
+      {v1:'begin', v2:'began', v3:'begun', tr:'başlamak'},
+      {v1:'break', v2:'broke', v3:'broken', tr:'kırmak'},
+      {v1:'bring', v2:'brought', v3:'brought', tr:'getirmek'},
+      {v1:'build', v2:'built', v3:'built', tr:'inşa etmek'},
+      {v1:'buy', v2:'bought', v3:'bought', tr:'satın almak'},
+      {v1:'catch', v2:'caught', v3:'caught', tr:'yakalamak'},
+      {v1:'choose', v2:'chose', v3:'chosen', tr:'seçmek'},
+      {v1:'come', v2:'came', v3:'come', tr:'gelmek'},
+      {v1:'cost', v2:'cost', v3:'cost', tr:'mal olmak'},
+      {v1:'cut', v2:'cut', v3:'cut', tr:'kesmek'},
+      {v1:'do', v2:'did', v3:'done', tr:'yapmak'},
+      {v1:'draw', v2:'drew', v3:'drawn', tr:'çizmek'},
+      {v1:'drink', v2:'drank', v3:'drunk', tr:'içmek'},
+      {v1:'drive', v2:'drove', v3:'driven', tr:'sürmek'},
+      {v1:'eat', v2:'ate', v3:'eaten', tr:'yemek'},
+      {v1:'fall', v2:'fell', v3:'fallen', tr:'düşmek'},
+      {v1:'feel', v2:'felt', v3:'felt', tr:'hissetmek'},
+      {v1:'find', v2:'found', v3:'found', tr:'bulmak'},
+      {v1:'fly', v2:'flew', v3:'flown', tr:'uçmak'},
+      {v1:'forget', v2:'forgot', v3:'forgotten', tr:'unutmak'},
+      {v1:'get', v2:'got', v3:'got/gotten', tr:'almak, elde etmek'},
+      {v1:'give', v2:'gave', v3:'given', tr:'vermek'},
+      {v1:'go', v2:'went', v3:'gone', tr:'gitmek'},
+      {v1:'grow', v2:'grew', v3:'grown', tr:'büyümek'},
+      {v1:'have', v2:'had', v3:'had', tr:'sahip olmak'},
+      {v1:'hear', v2:'heard', v3:'heard', tr:'duymak'},
+      {v1:'hide', v2:'hid', v3:'hidden', tr:'saklamak'},
+      {v1:'hold', v2:'held', v3:'held', tr:'tutmak'},
+      {v1:'keep', v2:'kept', v3:'kept', tr:'tutmak, saklamak'},
+      {v1:'know', v2:'knew', v3:'known', tr:'bilmek'},
+      {v1:'leave', v2:'left', v3:'left', tr:'ayrılmak, terk etmek'},
+      {v1:'lend', v2:'lent', v3:'lent', tr:'ödünç vermek'},
+      {v1:'let', v2:'let', v3:'let', tr:'izin vermek'},
+      {v1:'lose', v2:'lost', v3:'lost', tr:'kaybetmek'},
+      {v1:'make', v2:'made', v3:'made', tr:'yapmak'},
+      {v1:'mean', v2:'meant', v3:'meant', tr:'anlamına gelmek'},
+      {v1:'meet', v2:'met', v3:'met', tr:'tanışmak'},
+      {v1:'pay', v2:'paid', v3:'paid', tr:'ödemek'},
+      {v1:'put', v2:'put', v3:'put', tr:'koymak'},
+      {v1:'read', v2:'read', v3:'read', tr:'okumak (okundu şekli farklı telaffuz edilir)'},
+      {v1:'ride', v2:'rode', v3:'ridden', tr:'binmek'},
+      {v1:'run', v2:'ran', v3:'run', tr:'koşmak'},
+      {v1:'say', v2:'said', v3:'said', tr:'söylemek'},
+      {v1:'see', v2:'saw', v3:'seen', tr:'görmek'},
+      {v1:'sell', v2:'sold', v3:'sold', tr:'satmak'},
+      {v1:'send', v2:'sent', v3:'sent', tr:'göndermek'},
+      {v1:'sing', v2:'sang', v3:'sung', tr:'şarkı söylemek'},
+      {v1:'sit', v2:'sat', v3:'sat', tr:'oturmak'},
+      {v1:'sleep', v2:'slept', v3:'slept', tr:'uyumak'},
+      {v1:'speak', v2:'spoke', v3:'spoken', tr:'konuşmak'},
+      {v1:'spend', v2:'spent', v3:'spent', tr:'harcamak'},
+      {v1:'stand', v2:'stood', v3:'stood', tr:'ayakta durmak'},
+      {v1:'swim', v2:'swam', v3:'swum', tr:'yüzmek'},
+      {v1:'take', v2:'took', v3:'taken', tr:'almak'},
+      {v1:'teach', v2:'taught', v3:'taught', tr:'öğretmek'},
+      {v1:'tell', v2:'told', v3:'told', tr:'söylemek'},
+      {v1:'think', v2:'thought', v3:'thought', tr:'düşünmek'},
+      {v1:'understand', v2:'understood', v3:'understood', tr:'anlamak'},
+      {v1:'wear', v2:'wore', v3:'worn', tr:'giymek'},
+      {v1:'win', v2:'won', v3:'won', tr:'kazanmak'},
+      {v1:'write', v2:'wrote', v3:'written', tr:'yazmak'}
+    ];
+
+    // State
+    let current = null;
+    let asking = null; // 'v2' or 'v1'
+    let correct = 0, wrong = 0;
+
+    // Elements
+    const displayWord = document.getElementById('displayWord');
+    const promptText = document.getElementById('promptText');
+    const answerInput = document.getElementById('answerInput');
+    const checkBtn = document.getElementById('checkBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const feedback = document.getElementById('feedback');
+    const extraInfo = document.getElementById('extraInfo');
+    const correctCount = document.getElementById('correctCount');
+    const wrongCount = document.getElementById('wrongCount');
+    const modeBadge = document.getElementById('modeBadge');
+
+    function pickRandom() {
+      // pick random verb
+      const v = verbs[Math.floor(Math.random()*verbs.length)];
+      // decide ask type randomly: 50% ask for v2 (2.hâl), 50% ask for v1 (1.hâl)
+      asking = Math.random() < 0.5 ? 'v2' : 'v1';
+      current = v;
+      // display accordingly
+      if (asking === 'v2') {
+        promptText.textContent = 'Aşağıdaki fiilin 2. hâli (past simple) nedir?';
+        displayWord.textContent = v.v1;
+      } else {
+        promptText.textContent = 'Aşağıdaki fiilin 1. hâli (base) nedir?';
+        // show v2 (if multiple forms like "was/were", we show first part to be fair)
+        displayWord.textContent = v.v2.split('/')[0];
+      }
+      // clear previous
+      feedback.innerHTML = '';
+      extraInfo.innerHTML = '';
+      answerInput.value = '';
+      answerInput.focus();
+      modeBadge.textContent = 'Soru: ' + (asking === 'v2' ? '2. hâl soruluyor' : '1. hâl soruluyor');
+    }
+
+    function normalize(s){
+      return s.trim().toLowerCase().replace(/\s+/g,' ');
+    }
+
+    function checkAnswer(){
+      if(!current) return;
+      const user = normalize(answerInput.value);
+      if(user === '') return;
+      let correctAnswer;
+      if(asking === 'v2') {
+        correctAnswer = current.v2;
+      } else {
+        correctAnswer = current.v1;
+      }
+      // Accept variants like "was/were" - split by '/' and accept any part
+      const options = correctAnswer.split('/').map(o=>normalize(o));
+      const match = options.includes(user);
+      if(match){
+        feedback.className = 'result ok';
+        feedback.textContent = 'Doğru! ✔';
+        correct++;
+        correctCount.textContent = correct;
+      } else {
+        feedback.className = 'result bad';
+        feedback.textContent = 'Yanlış ✖';
+        wrong++;
+        wrongCount.textContent = wrong;
+      }
+
+      // show correct answers and Türkçe
+      extraInfo.innerHTML = `
+        <strong>Doğru cevap:</strong> ${current.v1} — ${current.v2} — ${current.v3}<br>
+        <strong>Türkçesi:</strong> ${current.tr}
+      `;
+    }
+
+    // Buttons
+    checkBtn.addEventListener('click', checkAnswer);
+    nextBtn.addEventListener('click', pickRandom);
+    answerInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ checkAnswer(); }
+    });
+
+    // init
+    pickRandom();
+  </script>
+</body>
+</html>
